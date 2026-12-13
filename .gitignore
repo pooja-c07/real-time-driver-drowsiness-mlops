@@ -1,0 +1,39 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Driver profiles & session logs (personal data)
+drivers.json
+session_*.csv
+drowsiness_log_*.csv
+logs/
+
+# Raw & prepared datasets (MRL Eye dataset - download from Kaggle)
+data/
+dataset/
+
+# Experiment tracking & IDE/OS files
+mlruns/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Original unorganized nested folder (kept locally, excluded from repo)
+Real-time-Drowsiness-detector-main/

@@ -1,0 +1,18 @@
+{
+    "Alex Driver": {
+        "age": "28",
+        "license": "DL-0000-1234",
+        "total_sessions": 3,
+        "total_alerts": 1,
+        "last_session": "2026-01-15 09:30",
+        "last_score": 18
+    },
+    "Jordan Example": {
+        "age": "34",
+        "license": "DL-0000-5678",
+        "total_sessions": 1,
+        "total_alerts": 0,
+        "last_session": "2026-01-16 14:10",
+        "last_score": 5
+    }
+}
