@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: drowsiness-detection-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: LOG_DIR
+        value: /app/logs
+      - key: DROWSINESS_LAZY_LOAD
+        value: "1"
+      - key: DROWSINESS_MODEL_VERSION
+        value: "1.0.0"
