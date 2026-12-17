@@ -1,0 +1,20 @@
+services:
+  api:
+    build: .
+    container_name: drowsiness-api
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./logs:/app/logs
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PORT=8000
+      - LOG_DIR=/app/logs
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
