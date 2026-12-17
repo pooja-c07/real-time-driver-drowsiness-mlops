@@ -37,3 +37,6 @@ Thumbs.db
 
 # Original unorganized nested folder (kept locally, excluded from repo)
 Real-time-Drowsiness-detector-main/
+
+# MLflow local tracking database
+mlflow.db

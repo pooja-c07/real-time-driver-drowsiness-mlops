@@ -1,0 +1,31 @@
+
+# Reproducibility configuration
+
+random_state: 42
+
+data:
+  x_train_path: training/X_train.npy
+  y_train_path: training/y_train.npy
+  test_size: 0.15
+  validation_size: 0.15
+
+model:
+  lstm_units_1: 64
+  lstm_units_2: 32
+  dense_units: 16
+  dropout_1: 0.3
+  dropout_2: 0.3
+  dropout_3: 0.2
+  num_classes: 3
+
+training:
+  epochs: 50
+  batch_size: 32
+  learning_rate: 0.001
+  early_stopping_patience: 10
+
+outputs:
+  model_path: models/fatigue_lstm_model.keras
+  scaler_mean_path: models/scaler_mean.npy
+  scaler_scale_path: models/scaler_scale.npy
+  results_path: docs/lstm_training_results.png

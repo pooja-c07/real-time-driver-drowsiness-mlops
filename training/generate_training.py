@@ -1,131 +1,247 @@
+
+import os
+import random
+import json
 from pathlib import Path
 
-import matplotlib.pyplot as plt
+os.environ["PYTHONHASHSEED"] = "42"
+os.environ["TF_DETERMINISTIC_OPS"] = "1"
+
+import yaml
 import numpy as np
 import tensorflow as tf
+import matplotlib.pyplot as plt
+
 from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
-from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint
-from tensorflow.keras.layers import LSTM, BatchNormalization, Dense, Dropout
-from tensorflow.keras.models import Sequential
-from tensorflow.keras.utils import to_categorical
-
-BASE_DIR = Path(__file__).resolve().parents[1]
-TRAINING_DIR = Path(__file__).resolve().parent
-MODELS_DIR = BASE_DIR / "models"
-DOCS_DIR = BASE_DIR / "docs"
-MODELS_DIR.mkdir(parents=True, exist_ok=True)
-DOCS_DIR.mkdir(parents=True, exist_ok=True)
-
-print("="*50)
-print("LSTM Fatigue Detection Model Training")
-print("="*50)
-
-# ── Load data ─────────────────────────────────────────────────────────────────
-print("\n[1/5] Loading data...")
-X = np.load(TRAINING_DIR / "X_train.npy")
-y = np.load(TRAINING_DIR / "y_train.npy")
-print(f"      X: {X.shape}, y: {y.shape}")
-
-# ── Normalize ─────────────────────────────────────────────────────────────────
-print("[2/5] Normalizing features...")
-n_samples, seq_len, n_features = X.shape
-X_flat  = X.reshape(-1, n_features)
-scaler  = StandardScaler()
-X_scaled = scaler.fit_transform(X_flat).reshape(n_samples, seq_len, n_features)
-
-np.save(MODELS_DIR / "scaler_mean.npy",  scaler.mean_)
-np.save(MODELS_DIR / "scaler_scale.npy", scaler.scale_)
-print("      Scaler saved to models/!")
-
-# ── Split ─────────────────────────────────────────────────────────────────────
-print("[3/5] Splitting train/test...")
-X_train, X_test, y_train, y_test = train_test_split(
-    X_scaled, y, test_size=0.2, random_state=42, stratify=y
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
 )
-y_train_cat = to_categorical(y_train, num_classes=3)
-y_test_cat  = to_categorical(y_test,  num_classes=3)
-print(f"      Train: {X_train.shape[0]} | Test: {X_test.shape[0]}")
 
-# ── Build model ───────────────────────────────────────────────────────────────
-print("[4/5] Building LSTM model...")
+from tensorflow.keras.models import Sequential
+from tensorflow.keras.layers import (
+    Input, LSTM, Dense, Dropout, BatchNormalization
+)
+from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint
+
+
+# 1. Load configuration
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+with open(BASE_DIR / "params.yaml", "r") as file:
+    config = yaml.safe_load(file)
+
+SEED = config["random_state"]
+
+X = np.load(BASE_DIR / config["data"]["x_train_path"])
+y = np.load(BASE_DIR / config["data"]["y_train_path"])
+
+MODEL_PATH = BASE_DIR / config["outputs"]["model_path"]
+SCALER_MEAN_PATH = BASE_DIR / config["outputs"]["scaler_mean_path"]
+SCALER_SCALE_PATH = BASE_DIR / config["outputs"]["scaler_scale_path"]
+RESULTS_PATH = BASE_DIR / config["outputs"]["results_path"]
+
+MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+# 2. Reproducibility
+random.seed(SEED)
+np.random.seed(SEED)
+tf.keras.utils.set_random_seed(SEED)
+
+try:
+    tf.config.experimental.enable_op_determinism()
+except Exception as error:
+    print("Determinism setting:", error)
+
+print("Random seed:", SEED)
+
+# 3. Validate data
+print("Dataset shape:", X.shape)
+print("Labels shape:", y.shape)
+
+if X.ndim != 3 or y.ndim != 1 or len(X) != len(y):
+    raise ValueError("Invalid dataset dimensions")
+
+if not np.isfinite(X).all():
+    raise ValueError("Dataset contains NaN or infinity")
+
+if not np.isin(y, [0, 1, 2]).all():
+    raise ValueError("Unexpected labels")
+
+# 4. Split into train, validation and test
+test_size = config["data"]["test_size"]
+validation_size = config["data"]["validation_size"]
+
+X_train_val, X_test, y_train_val, y_test = train_test_split(
+    X, y,
+    test_size=test_size,
+    random_state=SEED,
+    stratify=y
+)
+
+relative_val_size = validation_size / (1 - test_size)
+
+X_train, X_val, y_train, y_val = train_test_split(
+    X_train_val, y_train_val,
+    test_size=relative_val_size,
+    random_state=SEED,
+    stratify=y_train_val
+)
+
+print("Training samples:", len(X_train))
+print("Validation samples:", len(X_val))
+print("Test samples:", len(X_test))
+
+# 5. Fit scaler ONLY on training data
+n_features = X.shape[2]
+scaler = StandardScaler()
+
+scaler.fit(X_train.reshape(-1, n_features))
+
+def scale_sequences(data):
+    shape = data.shape
+    flat = data.reshape(-1, n_features)
+    return scaler.transform(flat).reshape(shape)
+
+X_train = scale_sequences(X_train)
+X_val = scale_sequences(X_val)
+X_test = scale_sequences(X_test)
+
+np.save(SCALER_MEAN_PATH, scaler.mean_)
+np.save(SCALER_SCALE_PATH, scaler.scale_)
+
+# 6. Prepare labels
+num_classes = config["model"]["num_classes"]
+
+y_train_cat = tf.keras.utils.to_categorical(y_train, num_classes)
+y_val_cat = tf.keras.utils.to_categorical(y_val, num_classes)
+y_test_cat = tf.keras.utils.to_categorical(y_test, num_classes)
+
+# 7. Build LSTM model
 model = Sequential([
-    LSTM(64, return_sequences=True, input_shape=(seq_len, n_features)),
+    Input(shape=(X.shape[1], n_features)),
+    LSTM(config["model"]["lstm_units_1"], return_sequences=True),
     BatchNormalization(),
-    Dropout(0.3),
+    Dropout(config["model"]["dropout_1"]),
 
-    LSTM(32, return_sequences=False),
+    LSTM(config["model"]["lstm_units_2"]),
     BatchNormalization(),
-    Dropout(0.3),
+    Dropout(config["model"]["dropout_2"]),
 
-    Dense(16, activation='relu'),
-    Dropout(0.2),
+    Dense(config["model"]["dense_units"], activation="relu"),
+    Dropout(config["model"]["dropout_3"]),
 
-    Dense(3, activation='softmax')
+    Dense(num_classes, activation="softmax")
 ])
 
 model.compile(
-    optimizer='adam',
-    loss='categorical_crossentropy',
-    metrics=['accuracy']
+    optimizer=tf.keras.optimizers.Adam(
+        learning_rate=config["training"]["learning_rate"]
+    ),
+    loss="categorical_crossentropy",
+    metrics=["accuracy"]
 )
+
 model.summary()
 
-# ── Train ─────────────────────────────────────────────────────────────────────
-print("\n[5/5] Training... (this takes 2-3 minutes)")
+# 8. Training callbacks
 callbacks = [
     EarlyStopping(
-        monitor='val_accuracy',
-        patience=10,
-        restore_best_weights=True,
-        verbose=1
+        monitor="val_accuracy",
+        patience=config["training"]["early_stopping_patience"],
+        restore_best_weights=True
     ),
     ModelCheckpoint(
-        str(MODELS_DIR / "fatigue_lstm_model.h5"),
-        monitor='val_accuracy',
+        filepath=str(MODEL_PATH),
+        monitor="val_accuracy",
         save_best_only=True,
         verbose=1
     )
 ]
 
+# 9. Train model
 history = model.fit(
-    X_train, y_train_cat,
-    validation_data=(X_test, y_test_cat),
-    epochs=50,
-    batch_size=32,
-    callbacks=callbacks,
-    verbose=1
+    X_train,
+    y_train_cat,
+    validation_data=(X_val, y_val_cat),
+    epochs=config["training"]["epochs"],
+    batch_size=config["training"]["batch_size"],
+    callbacks=callbacks
 )
 
-# ── Evaluate ──────────────────────────────────────────────────────────────────
-loss, acc = model.evaluate(X_test, y_test_cat, verbose=0)
-print(f"\n{'='*50}")
-print(f"Final Test Accuracy : {acc*100:.2f}%")
-print(f"Final Test Loss     : {loss:.4f}")
-print(f"Model saved to      : fatigue_lstm_model.h5")
-print(f"{'='*50}")
+# 10. Evaluate on untouched test set
+probabilities = model.predict(X_test)
+predictions = np.argmax(probabilities, axis=1)
 
-# ── Plot ──────────────────────────────────────────────────────────────────────
-fig, axes = plt.subplots(1, 2, figsize=(12, 4))
-fig.suptitle("LSTM Training Results", fontsize=14)
+test_loss, test_accuracy = model.evaluate(
+    X_test, y_test_cat, verbose=0
+)
 
-axes[0].plot(history.history['accuracy'],     label='Train', color='blue')
-axes[0].plot(history.history['val_accuracy'], label='Val',   color='orange')
-axes[0].set_title('Accuracy')
-axes[0].set_xlabel('Epoch')
-axes[0].set_ylabel('Accuracy')
-axes[0].legend()
-axes[0].grid(True)
+print("\nTest loss:", test_loss)
+print("Test accuracy:", test_accuracy)
 
-axes[1].plot(history.history['loss'],     label='Train', color='blue')
-axes[1].plot(history.history['val_loss'], label='Val',   color='orange')
-axes[1].set_title('Loss')
-axes[1].set_xlabel('Epoch')
-axes[1].set_ylabel('Loss')
-axes[1].legend()
-axes[1].grid(True)
+report = classification_report(
+    y_test,
+    predictions,
+    labels=[0, 1, 2],
+    target_names=["Alert", "Mild Fatigue", "Severe Fatigue"],
+    zero_division=0
+)
+
+matrix = confusion_matrix(y_test, predictions, labels=[0, 1, 2])
+
+print("\nClassification report:\n", report)
+print("\nConfusion matrix:\n", matrix)
+
+# 11. Save final model
+model.save(MODEL_PATH)
+
+# 12. Save test results
+results = {
+    "random_seed": int(SEED),
+    "train_samples": len(y_train),
+    "validation_samples": len(y_val),
+    "test_samples": len(y_test),
+    "test_loss": float(test_loss),
+    "test_accuracy": float(test_accuracy),
+    "classification_report": report,
+    "confusion_matrix": matrix.tolist()
+}
+
+results_path = BASE_DIR / "docs" / "lstm_test_results.json"
+results_path.parent.mkdir(parents=True, exist_ok=True)
+
+with open(results_path, "w") as file:
+    json.dump(results, file, indent=4)
+
+# 13. Save training graphs
+plt.figure(figsize=(12, 5))
+
+plt.subplot(1, 2, 1)
+plt.plot(history.history["accuracy"], label="Training")
+plt.plot(history.history["val_accuracy"], label="Validation")
+plt.title("LSTM Accuracy")
+plt.xlabel("Epoch")
+plt.ylabel("Accuracy")
+plt.legend()
+
+plt.subplot(1, 2, 2)
+plt.plot(history.history["loss"], label="Training")
+plt.plot(history.history["val_loss"], label="Validation")
+plt.title("LSTM Loss")
+plt.xlabel("Epoch")
+plt.ylabel("Loss")
+plt.legend()
 
 plt.tight_layout()
-plt.savefig(str(DOCS_DIR / "lstm_training_results.png"), dpi=150)
-plt.show()
-print("Training graph saved as docs/lstm_training_results.png")
+plt.savefig(RESULTS_PATH)
+plt.close()
+
+print("\nModel saved:", MODEL_PATH)
+print("Scaler saved:", SCALER_MEAN_PATH, SCALER_SCALE_PATH)
+print("Results saved:", results_path)
+print("Training graph saved:", RESULTS_PATH)
+print("\nTraining pipeline completed successfully!")
