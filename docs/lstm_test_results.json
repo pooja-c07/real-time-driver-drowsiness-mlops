@@ -3,7 +3,7 @@
     "train_samples": 3500,
     "validation_samples": 750,
     "test_samples": 750,
-    "test_loss": 0.1851901113986969,
+    "test_loss": 0.18509039282798767,
     "test_accuracy": 1.0,
     "classification_report": "                precision    recall  f1-score   support\n\n         Alert       1.00      1.00      1.00       375\n  Mild Fatigue       1.00      1.00      1.00       230\nSevere Fatigue       1.00      1.00      1.00       145\n\n      accuracy                           1.00       750\n     macro avg       1.00      1.00      1.00       750\n  weighted avg       1.00      1.00      1.00       750\n",
     "confusion_matrix": [
