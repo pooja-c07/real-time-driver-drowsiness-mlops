@@ -1,4 +1,4 @@
-tensorflow==2.21.0
+tensorflow-cpu==2.21.0
 keras==3.14.0
 numpy==2.4.4
 opencv-python-headless==4.13.0.92
