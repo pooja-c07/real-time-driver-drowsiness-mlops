@@ -2,7 +2,7 @@
 
 A real-time webcam-based driver drowsiness monitoring application combining **MediaPipe FaceLandmarker** geometric features (EAR, MAR, head pitch, blink rate), a **CNN** eye-state classifier trained on the Kaggle MRL Eye dataset, and an **LSTM** temporal fatigue classifier, wrapped in a **Tkinter** multi-screen dashboard with driver profiles, audio/voice alerts, and per-session CSV logging.
 
-## Features
+## Features:
 
 - **Real-time facial landmark tracking** via MediaPipe `FaceLandmarker` (478 landmarks).
 - **Geometric & behavioural cues**:
