@@ -11,7 +11,7 @@ A real-time webcam-based driver drowsiness monitoring application combining **Me
   - Head pitch estimation (`cv2.solvePnP`) for head-nodding detection
 - **Deep learning models**:
   - **CNN (`best_eye_model.h5`)**: Classifies eye state (open vs. closed) from 64×64 grayscale eye-region crops.
-  - **LSTM (`fatigue_lstm_model.h5`)**: Classifies 30-frame sequences of 4 features (`EAR`, `MAR`, `pitch`, `score`) into `Alert`, `Mild Fatigue`, or `Severe Fatigue` using a saved `StandardScaler`.
+  - **LSTM (`fatigue_lstm_model.keras`)**: Classifies 30-frame sequences of 4 features (`EAR`, `MAR`, `pitch`, `score`) into `Alert`, `Mild Fatigue`, or `Severe Fatigue` using a saved `StandardScaler`.
 - **Multi-level alert system**: Rule-based composite drowsiness score (0–100) + LSTM state mapped to Caution / Warning / Critical levels, with frequency-scaled `pygame` beeps and optional Windows `System.Speech` voice alerts.
 - **Tkinter Dashboard & Profiles**: Login screen, returning driver profile stats (`drivers.json`), live monitoring view, mute toggle, and per-session CSV logs (`session_<driver>_<timestamp>.csv`).
 
@@ -105,7 +105,7 @@ The raw MRL Eye dataset is **not** included in this repository.
    ```bash
    python training/train_cnn_v2.py
    ```
-4. Retrain the LSTM (uses `training/X_train.npy` and `training/y_train.npy`; saves `models/fatigue_lstm_model.h5`, `models/scaler_mean.npy`, `models/scaler_scale.npy`, and `docs/lstm_training_results.png`):
+4. Retrain the LSTM (uses `training/X_train.npy` and `training/y_train.npy`; saves `models/fatigue_lstm_model.keras`, `models/scaler_mean.npy`, `models/scaler_scale.npy`, and `docs/lstm_training_results.png`):
    ```bash
    python training/generate_training.py
    ```
@@ -117,6 +117,7 @@ See [models/MODEL_CARD.md](models/MODEL_CARD.md) for architecture, input shapes,
 - **Behavioural vs. physiological**: The system relies purely on camera-derived behavioural cues (eye closure, yawning, head pitch) rather than physiological signals (EEG/ECG).
 - **Domain gap**: The CNN was trained on the MRL Eye dataset (which includes near-infrared eye images) and is evaluated at runtime on RGB-to-grayscale webcam crops.
 - **Environmental sensitivity**: Low lighting, heavy shadows, occlusions, or reflective glasses can degrade landmark tracking and eye-state predictions.
+- **Synthetic/overlapping LSTM sequences**: The LSTM dataset (`training/X_train.npy`) consists of synthetic or overlapping 30-frame sequences, so the reported 100% test accuracy is not a real-world generalization estimate.
 
 ## Project Structure
 
@@ -138,7 +139,7 @@ See [models/MODEL_CARD.md](models/MODEL_CARD.md) for architecture, input shapes,
 ├── models/
 │   ├── best_eye_model.h5       # Active 64x64 CNN eye-state model
 │   ├── eye_cnn_model.h5        # Earlier 24x24 CNN eye-state model
-│   ├── fatigue_lstm_model.h5   # 30x4 LSTM fatigue classifier
+│   ├── fatigue_lstm_model.keras # 30x4 LSTM fatigue classifier
 │   ├── scaler_mean.npy         # StandardScaler mean (4 features)
 │   ├── scaler_scale.npy        # StandardScaler scale (4 features)
 │   ├── face_landmarker.task    # MediaPipe FaceLandmarker model
