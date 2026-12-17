@@ -12,7 +12,7 @@ CNN_MODEL_PATH: Path = Path(
     os.getenv("DROWSINESS_CNN_MODEL", str(MODELS_DIR / "best_eye_model.h5"))
 )
 LSTM_MODEL_PATH: Path = Path(
-    os.getenv("DROWSINESS_LSTM_MODEL", str(MODELS_DIR / "fatigue_lstm_model.h5"))
+    os.getenv("DROWSINESS_LSTM_MODEL", str(MODELS_DIR / "fatigue_lstm_model.keras"))
 )
 SCALER_MEAN_PATH: Path = Path(
     os.getenv("DROWSINESS_SCALER_MEAN", str(MODELS_DIR / "scaler_mean.npy"))
